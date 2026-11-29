@@ -56,7 +56,11 @@ function Icon({n,size=20,className='',fill}){
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{body}</svg>;
 }
 function loadLS(k,d){try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):d}catch(e){return d}}
-function saveLS(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function saveLS(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function reverseText(s){
+  try{ if(typeof Intl!=='undefined' && Intl.Segmenter){ const seg=new Intl.Segmenter(undefined,{granularity:'grapheme'}); return Array.from(seg.segment(s),x=>x.segment).reverse().join(''); } }catch(e){}
+  return Array.from(s).reverse().join('');
+}
 
 function Stat({label,value}){
   return <div className="rounded-lg bg-slate-50 dark:bg-white/5 py-2 px-1">
@@ -157,7 +161,7 @@ function App(){
   const [text,setText] = useState('');
   const [count,setCount] = useState(()=>loadLS('wr_default_count',10));
   const [separator,setSeparator] = useState(()=>loadLS('wr_default_sep','space'));
-  const [customSep,setCustomSep] = useState('');
+  const [customSep,setCustomSep] = useState(()=>loadLS('wr_custom_sep',''));
   const [opts,setOpts] = useState({trim:false,upper:false,lower:false,reverse:false});
   const [numbering,setNumbering] = useState(false);
   const [prefix,setPrefix] = useState('');
@@ -189,11 +193,19 @@ function App(){
     toastTimer.current = setTimeout(()=>setToast(null),2800);
   }
 
+  function saveListSafe(key,arr){
+    let a=arr.slice();
+    while(a.length){ if(saveLS(key,a)) return a; a.pop(); }
+    saveLS(key,[]);
+    showToast('Some history couldn’t be saved locally — storage is full','warn');
+    return [];
+  }
   function generate(){
-    if(!text){ showToast('Type or paste something first','warn'); return; }
+    if(!text.trim()){ showToast('Enter some text first — spaces alone won’t generate anything','warn'); return; }
     let n = parseInt(count,10); if(!n||n<1) n=1;
     if(n>50000){ n=50000; showToast('Capped at 50,000 repeats to keep things smooth','warn'); }
-    const estChars = text.length*n;
+    const sepLenEst = separator==='newline'?1:separator==='comma'?2:separator==='custom'?(customSep||'').length:1;
+    const estChars = ((prefix||'').length+text.length+(suffix||'').length+(numbering?8:0))*n + sepLenEst*Math.max(0,n-1);
     if(estChars>4000000 && !window.confirm('That will generate roughly '+estChars.toLocaleString()+' characters, which may slow your browser down. Continue?')) return;
     setBusy(true);
     setTimeout(()=>{
@@ -201,7 +213,7 @@ function App(){
       if(opts.trim) base = base.replace(/\s+/g,' ').trim();
       if(opts.upper) base = base.toUpperCase();
       if(opts.lower) base = base.toLowerCase();
-      if(opts.reverse) base = Array.from(base).reverse().join('');
+      if(opts.reverse) base = reverseText(base);
       const sep = separator==='newline'?'\n':separator==='comma'?', ':separator==='custom'?customSep:' ';
       const lines = new Array(n);
       for(let i=0;i<n;i++){
@@ -213,9 +225,9 @@ function App(){
       setResult(out);
       const wc = out.trim()?out.trim().split(/\s+/).length:0;
       setStats({reps:n,chars:out.length,words:wc,mins:Math.max(1,Math.round(wc/200))});
-      const entry = {id:Date.now(),preview:out.slice(0,4000),count:n,date:new Date().toISOString()};
-      const h = [entry,...genHistory].slice(0,15);
-      setGenHistory(h); saveLS('wr_history',h);
+      const entry = {id:Date.now(),preview:out,count:n,date:new Date().toISOString()};
+      const h = saveListSafe('wr_history',[entry,...genHistory].slice(0,15));
+      setGenHistory(h);
       setBusy(false);
       showToast('Generated '+n.toLocaleString()+' repeats');
     },10);
@@ -226,8 +238,8 @@ function App(){
       const ta=document.createElement('textarea');
       ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
       document.body.appendChild(ta); ta.focus(); ta.select();
-      document.execCommand('copy'); document.body.removeChild(ta);
-      showToast('Copied to clipboard');
+      const ok=document.execCommand('copy'); document.body.removeChild(ta);
+      if(ok) showToast('Copied to clipboard'); else showToast('Could not copy — select the text manually','warn');
     }catch(e){ showToast('Could not copy — select the text manually','warn'); }
   }
   function copyText(t){
@@ -254,6 +266,7 @@ function App(){
     }catch(e){ showToast('Could not download — try Copy instead','warn'); }
   }
   function nativeShare(t){
+    if(t.length>8000) showToast('Only the first 8,000 characters will be shared — download for the full text','warn');
     if(navigator.share) navigator.share({text:t.slice(0,8000),title:'WordRepeater'}).catch(()=>{});
     else { copyText(t); showToast('Sharing isn’t supported here — copied instead'); }
   }
@@ -267,9 +280,9 @@ function App(){
 
   function toggleFav(){
     if(!result) return;
-    const entry = {id:Date.now(),preview:result.slice(0,4000),date:new Date().toISOString()};
-    const f = [entry,...favorites].slice(0,30);
-    setFavorites(f); saveLS('wr_favorites',f);
+    const entry = {id:Date.now(),preview:result,date:new Date().toISOString()};
+    const f = saveListSafe('wr_favorites',[entry,...favorites].slice(0,30));
+    setFavorites(f);
     showToast('Saved to favorites');
   }
   function removeFav(id){ const f=favorites.filter(x=>x.id!==id); setFavorites(f); saveLS('wr_favorites',f); }
@@ -278,8 +291,10 @@ function App(){
   function clearFavorites(){ setFavorites([]); saveLS('wr_favorites',[]); showToast('Favorites cleared'); }
   function clearAllData(){
     if(!window.confirm('This will clear your history, favorites and saved settings on this device. Continue?')) return;
-    try{ ['wr_history','wr_favorites','wr_theme','wr_default_count','wr_default_sep'].forEach(k=>localStorage.removeItem(k)); }catch(e){}
+    try{ ['wr_history','wr_favorites','wr_theme','wr_default_count','wr_default_sep','wr_custom_sep'].forEach(k=>localStorage.removeItem(k)); }catch(e){}
     setGenHistory([]); setFavorites([]);
+    setDark(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    setCount(10); setSeparator('space'); setCustomSep(''); setPrefix(''); setSuffix('');
     showToast('All local data cleared');
   }
   function reuse(t){ setResult(t); setStats(null); setView('home'); showToast('Loaded into results'); }
@@ -305,7 +320,7 @@ function App(){
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">Turn any word, sentence or paragraph into exactly as many copies as you need.</p>
 
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-4 mb-4">
-          <textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Enter your word or sentence..." rows={4}
+          <textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Enter your word or sentence..." aria-label="Text to repeat" rows={4}
             className="w-full resize-none bg-transparent outline-none placeholder:text-slate-400 text-[15px] leading-relaxed"/>
           <div className="flex justify-between text-xs text-slate-400 mt-2">
             <span>{text.length.toLocaleString()} characters</span><span>{words.toLocaleString()} words</span>
@@ -315,27 +330,27 @@ function App(){
         <label className="text-sm font-semibold mb-2 block">Repeat count</label>
         <div className="flex flex-wrap gap-2 mb-2">
           {QUICK_COUNTS.map(n=>(
-            <button key={n} onClick={()=>setCount(n)} className={"px-3 py-1.5 rounded-lg text-sm font-medium border "+(Number(count)===n?'bg-gradient-to-r from-indigo-500 to-blue-500 text-white border-transparent':'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300')}>{n.toLocaleString()}</button>
+            <button key={n} onClick={()=>setCount(n)} aria-pressed={Number(count)===n} className={"px-3 py-1.5 rounded-lg text-sm font-medium border "+(Number(count)===n?'bg-gradient-to-r from-indigo-500 to-blue-500 text-white border-transparent':'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300')}>{n.toLocaleString()}</button>
           ))}
         </div>
-        <input type="number" min="1" value={count} onChange={e=>setCount(e.target.value)} className="w-32 rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-1.5 text-sm mb-4"/>
+        <input type="number" min="1" value={count} onChange={e=>setCount(e.target.value)} aria-label="Repeat count" className="w-32 rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-1.5 text-sm mb-4"/>
 
         <label className="text-sm font-semibold mb-2 block">Separator</label>
         <select value={separator} onChange={e=>setSeparator(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-2 text-sm mb-2">
           <option value="space">Space</option><option value="comma">Comma</option><option value="newline">New line</option><option value="custom">Custom</option>
         </select>
-        {separator==='custom' && <input value={customSep} onChange={e=>setCustomSep(e.target.value)} placeholder="Custom separator" className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-2 text-sm mb-2"/>}
+        {separator==='custom' && <input value={customSep} onChange={e=>{setCustomSep(e.target.value); saveLS('wr_custom_sep',e.target.value);}} placeholder="Custom separator" aria-label="Custom separator" className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-2 text-sm mb-2"/>}
 
         <div className="flex flex-wrap gap-2 mt-2 mb-4">
           {TOGGLES.map(([k,l])=>(
-            <button key={k} onClick={()=>setOpts(o=>({...o,[k]:!o[k]}))} className={"px-3 py-1.5 rounded-full text-xs font-medium border "+(opts[k]?'bg-indigo-600 text-white border-indigo-600':'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300')}>{l}</button>
+            <button key={k} onClick={()=>setOpts(o=>({...o,[k]:!o[k]}))} aria-pressed={opts[k]} className={"px-3 py-1.5 rounded-full text-xs font-medium border "+(opts[k]?'bg-indigo-600 text-white border-indigo-600':'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300')}>{l}</button>
           ))}
-          <button onClick={()=>setNumbering(v=>!v)} className={"px-3 py-1.5 rounded-full text-xs font-medium border "+(numbering?'bg-indigo-600 text-white border-indigo-600':'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300')}>Number lines</button>
+          <button onClick={()=>setNumbering(v=>!v)} aria-pressed={numbering} className={"px-3 py-1.5 rounded-full text-xs font-medium border "+(numbering?'bg-indigo-600 text-white border-indigo-600':'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300')}>Number lines</button>
         </div>
 
         <div className="grid grid-cols-2 gap-2 mb-5">
-          <input value={prefix} onChange={e=>setPrefix(e.target.value)} placeholder="Prefix" className="rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-2 text-sm"/>
-          <input value={suffix} onChange={e=>setSuffix(e.target.value)} placeholder="Suffix" className="rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-2 text-sm"/>
+          <input value={prefix} onChange={e=>setPrefix(e.target.value)} placeholder="Prefix" aria-label="Prefix" className="rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-2 text-sm"/>
+          <input value={suffix} onChange={e=>setSuffix(e.target.value)} placeholder="Suffix" aria-label="Suffix" className="rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-3 py-2 text-sm"/>
         </div>
 
         <div className="flex gap-2 mb-6">
@@ -351,7 +366,7 @@ function App(){
           {stats && <div className="grid grid-cols-4 gap-2 text-center mb-3">
             <Stat label="Repeats" value={stats.reps}/><Stat label="Characters" value={stats.chars}/><Stat label="Words" value={stats.words}/><Stat label="Read time" value={stats.mins+'m'}/>
           </div>}
-          <textarea ref={resultRef} value={result} onChange={e=>setResult(e.target.value)} rows={6} className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black/20 p-3 text-sm mb-3"/>
+          <textarea ref={resultRef} value={result} onChange={e=>setResult(e.target.value)} aria-label="Generated result, editable" rows={6} className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black/20 p-3 text-sm mb-3"/>
           <div className="flex flex-wrap gap-2 mb-4">
             <ActionBtn icon="copy" label="Copy all" onClick={()=>copyText(result)}/>
             <ActionBtn icon="check" label="Select all" onClick={()=>{resultRef.current.focus();resultRef.current.select()}}/>
@@ -360,7 +375,7 @@ function App(){
           </div>
           <h3 className="text-xs font-semibold text-slate-400 mb-2">Share</h3>
           <div className="flex flex-wrap gap-2">
-            <a href={"https://wa.me/?text="+encodeURIComponent(result.slice(0,2000))} target="_blank" rel="noopener" className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-white text-xs font-semibold bg-emerald-500"><Icon n="chat" size={14}/>WhatsApp</a>
+            <a href={"https://wa.me/?text="+encodeURIComponent(result.slice(0,2000))} onClick={()=>{ if(result.length>2000) showToast('Only the first 2,000 characters open in WhatsApp — download for the full text','warn'); }} target="_blank" rel="noopener" aria-label="Share on WhatsApp" className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-white text-xs font-semibold bg-emerald-500"><Icon n="chat" size={14}/>WhatsApp</a>
             <ShareBtn icon="camera" label="Instagram" color="bg-gradient-to-br from-fuchsia-500 to-amber-400" onClick={()=>instagramShare(result)}/>
             <ShareBtn icon="share" label="Share" color="bg-indigo-500" onClick={()=>nativeShare(result)}/>
           </div>
@@ -478,7 +493,7 @@ function App(){
       </div>
     </nav>
 
-    {toast && <div className={"fixed left-1/2 -translate-x-1/2 bottom-24 z-30 px-4 py-2.5 rounded-full text-sm font-medium shadow-lg max-w-[85vw] text-center "+(toast.tone==='warn'?'bg-amber-500 text-white':'bg-slate-900 text-white dark:bg-white dark:text-slate-900')}>{toast.msg}</div>}
+    {toast && <div role="status" aria-live="polite" className={"fixed left-1/2 -translate-x-1/2 bottom-24 z-30 px-4 py-2.5 rounded-full text-sm font-medium shadow-lg max-w-[85vw] text-center "+(toast.tone==='warn'?'bg-amber-500 text-white':'bg-slate-900 text-white dark:bg-white dark:text-slate-900')}>{toast.msg}</div>}
   </div>;
 }
 
