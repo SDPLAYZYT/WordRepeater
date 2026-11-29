@@ -166,7 +166,7 @@ function App(){
   const [stats,setStats] = useState(null);
   const [busy,setBusy] = useState(false);
   const [toast,setToast] = useState(null);
-  const [history,setHistory] = useState(()=>loadLS('wr_history',[]));
+  const [genHistory,setGenHistory] = useState(()=>loadLS('wr_history',[]));
   const [favorites,setFavorites] = useState(()=>loadLS('wr_favorites',[]));
   const [legalPage,setLegalPage] = useState(null);
   useEffect(()=>{
@@ -177,7 +177,7 @@ function App(){
   },[]);
   useEffect(()=>{
     if(view==='about' && legalPage) location.hash=legalPage;
-    else if(location.hash) history.replaceState(null,'',location.pathname+location.search);
+    else if(location.hash) window.history.replaceState(null,'',location.pathname+location.search);
   },[view,legalPage]);
   const resultRef = useRef(null);
   const toastTimer = useRef(null);
@@ -214,8 +214,8 @@ function App(){
       const wc = out.trim()?out.trim().split(/\s+/).length:0;
       setStats({reps:n,chars:out.length,words:wc,mins:Math.max(1,Math.round(wc/200))});
       const entry = {id:Date.now(),preview:out.slice(0,4000),count:n,date:new Date().toISOString()};
-      const h = [entry,...history].slice(0,15);
-      setHistory(h); saveLS('wr_history',h);
+      const h = [entry,...genHistory].slice(0,15);
+      setGenHistory(h); saveLS('wr_history',h);
       setBusy(false);
       showToast('Generated '+n.toLocaleString()+' repeats');
     },10);
@@ -273,13 +273,13 @@ function App(){
     showToast('Saved to favorites');
   }
   function removeFav(id){ const f=favorites.filter(x=>x.id!==id); setFavorites(f); saveLS('wr_favorites',f); }
-  function removeHist(id){ const h=history.filter(x=>x.id!==id); setHistory(h); saveLS('wr_history',h); }
-  function clearHistory(){ setHistory([]); saveLS('wr_history',[]); showToast('History cleared'); }
+  function removeHist(id){ const h=genHistory.filter(x=>x.id!==id); setGenHistory(h); saveLS('wr_history',h); }
+  function clearHistory(){ setGenHistory([]); saveLS('wr_history',[]); showToast('History cleared'); }
   function clearFavorites(){ setFavorites([]); saveLS('wr_favorites',[]); showToast('Favorites cleared'); }
   function clearAllData(){
     if(!window.confirm('This will clear your history, favorites and saved settings on this device. Continue?')) return;
     try{ ['wr_history','wr_favorites','wr_theme','wr_default_count','wr_default_sep'].forEach(k=>localStorage.removeItem(k)); }catch(e){}
-    setHistory([]); setFavorites([]);
+    setGenHistory([]); setFavorites([]);
     showToast('All local data cleared');
   }
   function reuse(t){ setResult(t); setStats(null); setView('home'); showToast('Loaded into results'); }
@@ -370,10 +370,10 @@ function App(){
       {view==='history' && <>
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-xl font-extrabold">History</h1>
-          {history.length>0 && <button onClick={clearHistory} className="text-xs font-medium text-red-500 flex items-center gap-1"><Icon n="trash" size={14}/>Clear</button>}
+          {genHistory.length>0 && <button onClick={clearHistory} className="text-xs font-medium text-red-500 flex items-center gap-1"><Icon n="trash" size={14}/>Clear</button>}
         </div>
-        {history.length===0 ? <Empty text="Generate something and it’ll show up here."/> : <div className="space-y-2">
-          {history.map(h=>(
+        {genHistory.length===0 ? <Empty text="Generate something and it’ll show up here."/> : <div className="space-y-2">
+          {genHistory.map(h=>(
             <div key={h.id} className="rounded-xl border border-slate-200 dark:border-white/10 p-3">
               <p className="text-sm line-clamp-2 mb-2 text-slate-600 dark:text-slate-300">{h.preview}</p>
               <div className="flex items-center justify-between text-xs text-slate-400">
