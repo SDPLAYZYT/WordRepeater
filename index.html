@@ -47,7 +47,9 @@ const ICONS = {
   check: <polyline points="5 12 10 17 19 7"/>,
   x: <><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></>,
   chat: <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L4 20l1-4.3A8.5 8.5 0 1 1 21 11.5z"/>,
-  camera: <><path d="M4 8h3l2-2h6l2 2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></>
+  camera: <><path d="M4 8h3l2-2h6l2 2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></>,
+  chevron: <polyline points="9 6 15 12 9 18"/>,
+  back: <polyline points="15 18 9 12 15 6"/>
 };
 function Icon({n,size=20,className='',fill}){
   const body = typeof ICONS[n]==='function' ? ICONS[n](fill) : ICONS[n];
@@ -88,6 +90,57 @@ const NAV = [
 ];
 const QUICK_COUNTS = [10,50,100,500,1000,5000];
 const TOGGLES = [['trim','Remove extra spaces'],['upper','UPPERCASE'],['lower','lowercase'],['reverse','Reverse text']];
+const LEGAL = {
+  privacy:{title:'Privacy Policy',sections:[
+    ['What this app does','WordRepeater runs entirely in your browser. There is no account, no server and no database — your text is processed on your own device and is never sent anywhere by this app.'],
+    ['What is stored, and where','History (last 15 results), Favorites (last 30), and your theme and default settings are saved only in this browser’s local storage, on this device. Nothing is uploaded.'],
+    ['What is not collected','WordRepeater does not collect names, emails, analytics or advertising data, and contains no tracking code.'],
+    ['Loading the page','Like most websites, loading WordRepeater fetches a few files — fonts and code libraries — from Google Fonts, jsDelivr and cdnjs. Those providers may see your IP address and basic request details as a normal part of serving those files; WordRepeater itself shares nothing with them.'],
+    ['Sharing features','Copy, Download, WhatsApp, Instagram and Share only act when you tap them, and hand your text to that app or device. Each is governed by that service’s own privacy policy.'],
+    ['Your control','Clear History, Clear Favorites or Clear All Local Data in Settings remove this data immediately; clearing this site’s data in your browser does the same.'],
+    ['Children’s privacy','WordRepeater is a general-audience utility and does not knowingly collect personal information from anyone, including children.'],
+    ['Changes','This policy may be updated; the date above will change when it is.'],
+    ['Contact','Sagar — sagarsushil766@gmail.com']
+  ]},
+  terms:{title:'Terms of Use',sections:[
+    ['Acceptance','By using WordRepeater, you agree to these terms.'],
+    ['The app','WordRepeater is a free browser-based tool for repeating and formatting text, for personal and lawful productivity use.'],
+    ['Your responsibility','You are solely responsible for any text you create, copy, download or share through the app. WordRepeater does not review, store on a server, or endorse that content.'],
+    ['Prohibited use','You may not use WordRepeater for anything illegal, abusive, or that infringes someone else’s rights.'],
+    ['Ownership','WordRepeater’s name, branding and original code belong to the developer. Open-source components keep their own licenses — see Open Source Licenses.'],
+    ['Third-party services','WhatsApp and Instagram are trademarks of their respective owners. WordRepeater is not affiliated with or endorsed by them; it only helps you open them with your text ready to share.'],
+    ['Availability','The app is provided “as is,” without any guarantee of uninterrupted or error-free availability.'],
+    ['Liability','To the extent permitted by law, the developer is not liable for indirect or consequential damages arising from use of the app.'],
+    ['Changes','These terms may change over time; continuing to use the app means you accept the current version.'],
+    ['Contact','Sagar — sagarsushil766@gmail.com']
+  ]},
+  copyright:{title:'Copyright & Trademark',sections:[
+    ['WordRepeater','Copyright © 2026 Sagar. All rights reserved — covers the WordRepeater name, logo, branding and original source code.'],
+    ['Open-source components','React, Tailwind CSS and Babel remain the property of their own copyright holders under their own licenses; see Open Source Licenses.'],
+    ['Fonts','Plus Jakarta Sans is © its foundry, Tokotype, under the SIL Open Font License.'],
+    ['Third-party trademarks','WhatsApp and Instagram, and their icons, are trademarks of their respective owners, referenced here only to show where you can share your text — no affiliation or endorsement is implied.'],
+    ['Trademark status','No registered trademark is claimed for WordRepeater at this time.'],
+    ['Concerns','Copyright questions can be sent to sagarsushil766@gmail.com.']
+  ]},
+  licenses:{title:'Open Source Licenses',sections:[
+    ['React & React DOM 18.3.1','MIT License © Meta Platforms, Inc. and affiliates — react.dev'],
+    ['Babel Standalone','MIT License © 2014–present Sebastian McKenzie and Babel contributors — babeljs.io'],
+    ['Tailwind CSS','MIT License © Tailwind Labs Inc. — tailwindcss.com'],
+    ['Plus Jakarta Sans','SIL Open Font License 1.1 © Tokotype — served via Google Fonts']
+  ]},
+  disclaimer:{title:'Disclaimer',sections:[
+    ['General purpose','WordRepeater is a general-purpose text repetition and formatting utility for productivity use, not reviewed for every possible use case.'],
+    ['No warranty','The app is provided without warranty of any kind, including fitness for a particular purpose.'],
+    ['Your content','You are solely responsible for text you create or share through the app, and for how you use it elsewhere.'],
+    ['Third parties','WhatsApp, Instagram and any other linked service are outside WordRepeater’s control; their availability and behavior are their own responsibility.'],
+    ['Availability','The app may be updated, changed or discontinued at any time without notice.']
+  ]},
+  data:{title:'Data & Storage',sections:[
+    ['Stored on this device only','Theme, default count and separator, up to 15 History entries and up to 30 Favorites — all in this browser’s local storage.'],
+    ['Nothing uploaded','WordRepeater has no server or database, so none of this ever leaves your device.'],
+    ['Clearing your data','Use Clear History, Clear Favorites or Clear All Local Data in Settings, or clear this site’s data from your browser settings.']
+  ]}
+};
 
 function App(){
   const [dark,setDark] = useState(()=>{
@@ -115,6 +168,17 @@ function App(){
   const [toast,setToast] = useState(null);
   const [history,setHistory] = useState(()=>loadLS('wr_history',[]));
   const [favorites,setFavorites] = useState(()=>loadLS('wr_favorites',[]));
+  const [legalPage,setLegalPage] = useState(null);
+  useEffect(()=>{
+    const applyHash=()=>{ const h=location.hash.slice(1); if(LEGAL[h]){ setView('about'); setLegalPage(h); } };
+    applyHash();
+    window.addEventListener('hashchange',applyHash);
+    return ()=>window.removeEventListener('hashchange',applyHash);
+  },[]);
+  useEffect(()=>{
+    if(view==='about' && legalPage) location.hash=legalPage;
+    else if(location.hash) history.replaceState(null,'',location.pathname+location.search);
+  },[view,legalPage]);
   const resultRef = useRef(null);
   const toastTimer = useRef(null);
   const words = useMemo(()=>text.trim()?text.trim().split(/\s+/).length:0,[text]);
@@ -212,6 +276,12 @@ function App(){
   function removeHist(id){ const h=history.filter(x=>x.id!==id); setHistory(h); saveLS('wr_history',h); }
   function clearHistory(){ setHistory([]); saveLS('wr_history',[]); showToast('History cleared'); }
   function clearFavorites(){ setFavorites([]); saveLS('wr_favorites',[]); showToast('Favorites cleared'); }
+  function clearAllData(){
+    if(!window.confirm('This will clear your history, favorites and saved settings on this device. Continue?')) return;
+    try{ ['wr_history','wr_favorites','wr_theme','wr_default_count','wr_default_sep'].forEach(k=>localStorage.removeItem(k)); }catch(e){}
+    setHistory([]); setFavorites([]);
+    showToast('All local data cleared');
+  }
   function reuse(t){ setResult(t); setStats(null); setView('home'); showToast('Loaded into results'); }
 
   return <div className="min-h-screen pb-28">
@@ -349,18 +419,52 @@ function App(){
           <Row label="Default separator"><select value={separator} onChange={e=>{setSeparator(e.target.value);saveLS('wr_default_sep',e.target.value)}} className="rounded-lg border border-slate-200 dark:border-white/10 bg-transparent px-2 py-1 text-sm"><option value="space">Space</option><option value="comma">Comma</option><option value="newline">New line</option><option value="custom">Custom</option></select></Row>
           <Row label="Clear history"><button onClick={clearHistory} className="text-sm text-red-500 font-medium">Clear</button></Row>
           <Row label="Clear favorites"><button onClick={clearFavorites} className="text-sm text-red-500 font-medium">Clear</button></Row>
+          <Row label="Clear all local data"><button onClick={clearAllData} className="text-sm text-red-500 font-medium">Clear all</button></Row>
         </div>
         <div className="mt-6 rounded-xl bg-slate-50 dark:bg-white/5 p-3 text-xs text-slate-500 dark:text-slate-400">
-          Everything you type stays on this device — WordRepeater has no account, server or database, and nothing is ever uploaded.
+          Everything you type stays on this device — WordRepeater has no account, server or database, and nothing is ever uploaded. <button onClick={()=>{setView('about');setLegalPage('privacy')}} className="text-indigo-600 dark:text-indigo-400 font-medium underline">Read the full Privacy Policy</button>
         </div>
       </>}
 
-      {view==='about' && <>
-        <h1 className="text-xl font-extrabold mb-2">About WordRepeater</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Your words. Unlimited possibilities.</p>
-        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300 mb-3">WordRepeater turns any word, sentence or paragraph into as many copies as you need — for captions, testing, bulk messages or just for fun. Everything runs right in your browser.</p>
-        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">No sign-up, no servers, no tracking. Built with React and Tailwind CSS.</p>
-      </>}
+      {view==='about' && (legalPage ? <>
+        <button onClick={()=>setLegalPage(null)} className="flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 font-medium mb-4"><Icon n="back" size={16}/>Back</button>
+        <h1 className="text-xl font-extrabold mb-1">{LEGAL[legalPage].title}</h1>
+        <p className="text-xs text-slate-400 mb-4">Last updated: 29 November 2026</p>
+        {LEGAL[legalPage].sections.map(([h,b],i)=>(
+          <div key={i} className="mb-3">
+            <h3 className="text-sm font-semibold mb-1">{h}</h3>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{b}</p>
+          </div>
+        ))}
+      </> : <>
+        <h1 className="text-xl font-extrabold mb-1">About & Legal</h1>
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-white/10 p-4 my-4">
+          <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-blue-500 flex items-center justify-center text-white shrink-0"><Icon n="repeat" size={22}/></span>
+          <div><div className="font-bold">WordRepeater</div><div className="text-xs text-slate-400">Version 1.0.0 · Build 2026.11.29</div></div>
+        </div>
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300 mb-4">Your words. Unlimited possibilities — a free browser-based tool to repeat, format and share text. No sign-up, no servers, no tracking.</p>
+        <Row label="Developer"><span className="text-sm text-slate-500 dark:text-slate-400">Sagar</span></Row>
+        <div className="h-2"/>
+        <Row label="Support"><a href="mailto:sagarsushil766@gmail.com" className="text-sm text-indigo-600 dark:text-indigo-400">Email</a></Row>
+        <div className="h-2"/>
+        <Row label="Website"><a href="https://sdplayzyt.github.io/WordRepeater/" target="_blank" rel="noopener" className="text-sm text-indigo-600 dark:text-indigo-400">Visit</a></Row>
+        <h2 className="text-sm font-bold mt-6 mb-2 text-slate-400">What's New</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300 mb-2">Added a full Legal Center, developer and support details, and a Clear All Local Data option.</p>
+        <h2 className="text-sm font-bold mt-6 mb-2 text-slate-400">Legal</h2>
+        <div className="space-y-2">
+          {[['privacy','Privacy Policy'],['terms','Terms of Use'],['licenses','Open Source Licenses'],['copyright','Copyright & Trademark'],['disclaimer','Disclaimer'],['data','Data & Storage']].map(([k,l])=>(
+            <button key={k} onClick={()=>setLegalPage(k)} className="w-full flex items-center justify-between rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-medium">{l}<Icon n="chevron" size={16} className="text-slate-400"/></button>
+          ))}
+        </div>
+        <h2 className="text-sm font-bold mt-6 mb-2 text-slate-400">Contact & Support</h2>
+        <div className="space-y-2">
+          <a href="mailto:sagarsushil766@gmail.com" className="block rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-medium">Contact Support</a>
+          <a href="mailto:sagarsushil766@gmail.com?subject=Bug%20Report%20-%20WordRepeater" className="block rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-medium">Report a Bug</a>
+          <a href="mailto:sagarsushil766@gmail.com?subject=Feature%20Suggestion%20-%20WordRepeater" className="block rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-medium">Suggest a Feature</a>
+          <a href="mailto:sagarsushil766@gmail.com?subject=Feedback%20-%20WordRepeater" className="block rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-medium">Send Feedback</a>
+          <a href="https://sdplayzyt.github.io/WordRepeater/" target="_blank" rel="noopener" className="block rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3 text-sm font-medium">Visit Official Website</a>
+        </div>
+      </>)}
     </main>
 
     <nav className="fixed bottom-0 inset-x-0 z-20 bg-white/90 dark:bg-[#0D0B17]/90 backdrop-blur border-t border-slate-200/70 dark:border-white/10" style={{paddingBottom:'env(safe-area-inset-bottom,0px)'}}>
